@@ -1,0 +1,6 @@
+{
+  "name": "Mind Grow Up Jr. — Growing Strong, Sitting Right",
+  "description": "Event landing page for Mind Grow Up Jr.'s healthy posture and fine motor skills session with Dr. Shilpa Suresh Bharati, paired with a Firebase-backed Admin panel for managing parent leads.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

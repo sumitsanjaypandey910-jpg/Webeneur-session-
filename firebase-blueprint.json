@@ -1,0 +1,115 @@
+{
+  "entities": {
+    "Lead": {
+      "title": "Lead",
+      "description": "A parent or guardian registration submitted for the Mind Grow Up Jr. posture and fine motor skills session.",
+      "type": "object",
+      "properties": {
+        "parentName": {
+          "type": "string",
+          "description": "Full name of the parent or guardian.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "mobile": {
+          "type": "string",
+          "description": "Contact mobile number of the parent or guardian.",
+          "minLength": 7,
+          "maxLength": 20,
+          "pattern": "^[0-9+()\\-\\s]{7,20}$"
+        },
+        "email": {
+          "type": "string",
+          "description": "Optional email address for sending session details.",
+          "maxLength": 160,
+          "pattern": "^$|^[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}$"
+        },
+        "childAge": {
+          "type": "string",
+          "description": "Age bracket of the participating child.",
+          "enum": ["3–5 years", "6–8 years", "9–12 years"]
+        },
+        "city": {
+          "type": "string",
+          "description": "Optional city or neighborhood of the attendee.",
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "description": "Current follow-up status managed in the Admin panel.",
+          "enum": ["new", "contacted", "confirmed", "archived"]
+        },
+        "notes": {
+          "type": "string",
+          "description": "Internal organizer notes captured during follow-up.",
+          "maxLength": 1000
+        },
+        "source": {
+          "type": "string",
+          "description": "Where the lead originated.",
+          "enum": ["landing_page", "admin_manual", "sample_seed"]
+        },
+        "referenceCode": {
+          "type": "string",
+          "description": "Unique booking inquiry reference code displayed to the parent.",
+          "minLength": 8,
+          "maxLength": 24,
+          "pattern": "^MGU-[A-Z0-9]{4,12}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "parentName",
+        "mobile",
+        "email",
+        "childAge",
+        "city",
+        "status",
+        "notes",
+        "source",
+        "referenceCode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized administrator record granting access to manage Mind Grow Up Jr. leads.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/leads/{leadId}": {
+      "schema": { "$ref": "#/entities/Lead" },
+      "description": "Parent/guardian session leads. Anyone may create a strictly validated 'new' lead from the landing page; only verified admins may read, list, update, or delete."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Allowlist of additional administrator UIDs managed by the primary verified admin."
+    }
+  }
+}

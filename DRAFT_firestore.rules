@@ -1,0 +1,171 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny catch-all safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string &&
+        id.size() >= 1 &&
+        id.size() <= 128 &&
+        id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isVerifiedAdminEmail() {
+      return isVerifiedUser() &&
+        request.auth.token.email == 'sumitsanjaypandey910@gmail.com';
+    }
+
+    function isAdmin() {
+      return isVerifiedAdminEmail() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidEmailOrEmpty(val) {
+      return val is string &&
+        val.size() <= 160 &&
+        (val == '' || val.matches('^[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}$'));
+    }
+
+    function isValidLead(data) {
+      return data.keys().hasAll([
+          'parentName',
+          'mobile',
+          'email',
+          'childAge',
+          'city',
+          'status',
+          'notes',
+          'source',
+          'referenceCode',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'parentName',
+          'mobile',
+          'email',
+          'childAge',
+          'city',
+          'status',
+          'notes',
+          'source',
+          'referenceCode',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.parentName is string &&
+        data.parentName.size() >= 2 &&
+        data.parentName.size() <= 120 &&
+        data.mobile is string &&
+        data.mobile.size() >= 7 &&
+        data.mobile.size() <= 20 &&
+        data.mobile.matches('^[0-9+()\\-\\s]{7,20}$') &&
+        isValidEmailOrEmpty(data.email) &&
+        data.childAge is string &&
+        data.childAge.size() <= 20 &&
+        data.childAge in ['3–5 years', '6–8 years', '9–12 years'] &&
+        data.city is string &&
+        data.city.size() <= 80 &&
+        data.status is string &&
+        data.status.size() <= 20 &&
+        data.status in ['new', 'contacted', 'confirmed', 'archived'] &&
+        data.notes is string &&
+        data.notes.size() <= 1000 &&
+        data.source is string &&
+        data.source.size() <= 24 &&
+        data.source in ['landing_page', 'admin_manual', 'sample_seed'] &&
+        data.referenceCode is string &&
+        data.referenceCode.size() >= 8 &&
+        data.referenceCode.size() <= 24 &&
+        data.referenceCode.matches('^MGU-[A-Z0-9]{4,12}$') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'role', 'createdAt']) &&
+        data.email is string &&
+        data.email.size() >= 5 &&
+        data.email.size() <= 160 &&
+        data.email.matches('^[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}$') &&
+        data.role is string &&
+        data.role == 'admin' &&
+        data.createdAt is timestamp;
+    }
+
+    match /leads/{leadId} {
+      // Strictly protect parent PII: only verified admins can read or list leads.
+      allow get: if isValidId(leadId) && isAdmin();
+      allow list: if isAdmin();
+
+      // Public visitors may submit strictly validated new inquiries; admins may add manual/sample leads.
+      allow create: if isValidId(leadId) &&
+        isValidLead(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          (incoming().status == 'new' &&
+            incoming().notes == '' &&
+            incoming().source == 'landing_page') ||
+          isAdmin()
+        );
+
+      // Action-based update restricted to verified admins with immutable audit fields.
+      allow update: if isValidLead(incoming()) &&
+        isValidId(leadId) &&
+        isAdmin() &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().referenceCode == existing().referenceCode &&
+        incoming().source == existing().source &&
+        incoming().updatedAt == request.time &&
+        (
+          (incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt'])) ||
+          (incoming().diff(existing()).affectedKeys().hasOnly([
+            'parentName',
+            'mobile',
+            'email',
+            'childAge',
+            'city',
+            'status',
+            'notes',
+            'updatedAt'
+          ]))
+        );
+
+      allow delete: if isValidId(leadId) && isAdmin();
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && isSignedIn() && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(adminUid) &&
+        isValidAdminRecord(incoming()) &&
+        isVerifiedAdminEmail() &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(adminUid) && isVerifiedAdminEmail();
+    }
+  }
+}
